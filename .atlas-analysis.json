@@ -1,0 +1,135 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Retis",
+  "projectDescription": "Tracing packets in the Linux networking stack using eBPF, interfacing with OvS and Netfilter",
+  "theme": "aspen",
+  "primaryColor": "#5d6c75",
+  "lightColor": "#b5bec1",
+  "darkColor": "#040404",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart",
+              "requirements",
+              "compatibility"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/collectors",
+              "concepts/filtering",
+              "concepts/tracking",
+              "concepts/profiles"
+            ]
+          },
+          {
+            "group": "Commands",
+            "pages": [
+              "commands/collect",
+              "commands/print",
+              "commands/sort",
+              "commands/pcap",
+              "commands/python",
+              "commands/schema"
+            ]
+          },
+          {
+            "group": "Collectors",
+            "pages": [
+              "collectors/overview",
+              "collectors/skb",
+              "collectors/skb-tracking",
+              "collectors/skb-drop",
+              "collectors/ct",
+              "collectors/nft",
+              "collectors/ovs",
+              "collectors/dev",
+              "collectors/ns"
+            ]
+          },
+          {
+            "group": "Profiles",
+            "pages": [
+              "profiles/overview",
+              "profiles/generic",
+              "profiles/ifdump",
+              "profiles/dropmon",
+              "profiles/nft-dropmon"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/python-bindings",
+              "advanced/pcap-export",
+              "advanced/event-structure",
+              "advanced/limitations"
+            ]
+          },
+          {
+            "group": "Resources",
+            "pages": [
+              "resources",
+              "contributing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Event Sections",
+            "pages": [
+              "api/events/overview",
+              "api/events/core",
+              "api/events/kernel",
+              "api/events/user",
+              "api/events/skb",
+              "api/events/packet",
+              "api/events/skb-tracking",
+              "api/events/skb-drop",
+              "api/events/ct",
+              "api/events/nft",
+              "api/events/ovs",
+              "api/events/dev",
+              "api/events/ns"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "eBPF-based packet tracing in the Linux networking stack",
+    "Packet filtering using pcap-filter syntax and metadata filtering",
+    "Packet tracking and journey reconstruction with sort command",
+    "Integration with OvS, Netfilter/nftables, and conntrack",
+    "Pre-defined profiles for common use cases (generic, dropmon, ifdump)",
+    "Post-processing with pcap export and Python bindings",
+    "Multiple collectors for different networking subsystems",
+    "Stack trace capture for debugging packet flows"
+  ],
+  "publicApiSurface": [
+    "retis collect - Collect and trace packet events using eBPF probes",
+    "retis print - Display stored events from a file",
+    "retis sort - Sort events by tracking ID to reconstruct packet journeys",
+    "retis pcap - Generate pcap/pcapng files from collected events",
+    "retis python - Execute Python scripts for custom post-processing",
+    "retis schema - Print the JSON schema of event structures",
+    "retis sh-complete - Generate shell completion scripts",
+    "--collectors - Select collectors (skb, skb-tracking, skb-drop, ct, nft, ovs, dev, ns)",
+    "--probe/-p - Add eBPF probes (kprobe, kretprobe, tracepoint)",
+    "--filter-packet/-f - Filter by packet content (pcap-filter syntax)",
+    "--filter-meta/-m - Filter by metadata (kernel structure fields)",
+    "--profile/-p - Use predefined probe and collector configurations"
+  ]
+}
