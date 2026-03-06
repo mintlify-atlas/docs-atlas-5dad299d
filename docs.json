@@ -55,7 +55,9 @@
               "commands/sort",
               "commands/pcap",
               "commands/python",
-              "commands/schema"
+              "commands/schema",
+              "commands/inspect",
+              "commands/profile"
             ]
           },
           {

@@ -125,6 +125,8 @@
     "retis pcap - Generate pcap/pcapng files from collected events",
     "retis python - Execute Python scripts for custom post-processing",
     "retis schema - Print the JSON schema of event structures",
+    "retis inspect - Inspect the current machine for compatible probes",
+    "retis profile - List and manage available profiles",
     "retis sh-complete - Generate shell completion scripts",
     "--collectors - Select collectors (skb, skb-tracking, skb-drop, ct, nft, ovs, dev, ns)",
     "--probe/-p - Add eBPF probes (kprobe, kretprobe, tracepoint)",

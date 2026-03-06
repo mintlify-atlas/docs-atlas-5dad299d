@@ -1,0 +1,157 @@
+---
+title: inspect
+description: Inspect the current machine for compatible probes
+icon: magnifying-glass
+---
+
+The `inspect` command helps you discover which probes are available and compatible with Retis on your system. This is useful when planning your collection strategy or troubleshooting probe issues.
+
+## Usage
+
+```bash
+retis inspect [OPTIONS]
+```
+
+## Options
+
+<ParamField path="--probe, -p" type="string" default="*">
+  List all probes matching the pattern, or all probes if no pattern is given.
+
+  Only probes compatible with Retis probing are returned. The pattern supports wildcards. If no probe type is given, 'kprobe' is used.
+
+  **Examples:**
+  - `retis inspect -p` - List all compatible probes
+  - `retis inspect -p 'tp:*'` - List all compatible tracepoints
+  - `retis inspect -p 'kprobe:tcp_*'` - List all tcp-related kprobes
+</ParamField>
+
+<ParamField path="--kconf" type="path">
+  Path to kernel configuration file (e.g., `/boot/config-6.3.8-200.fc38.x86_64`).
+
+  By default, Retis auto-detects the kernel configuration.
+</ParamField>
+
+## Examples
+
+### List All Compatible Probes
+
+List all probes that Retis can use:
+
+```bash
+retis inspect -p
+```
+
+This performs a compatibility check for each probe, so it may take some time.
+
+### List Tracepoint Probes
+
+Find all available tracepoint probes:
+
+```bash
+retis inspect -p 'tp:*'
+```
+
+Output example:
+
+```
+tp:net:net_dev_queue
+tp:net:net_dev_start_xmit
+tp:net:netif_receive_skb
+tp:net:napi_gro_receive_entry
+tp:skb:kfree_skb
+tp:skb:consume_skb
+```
+
+### List TCP-Related Kprobes
+
+Find all kprobes related to TCP:
+
+```bash
+retis inspect -p 'kprobe:tcp_*'
+```
+
+Output example:
+
+```
+kprobe:tcp_v4_rcv
+kprobe:tcp_v4_connect
+kprobe:tcp_v6_rcv
+kprobe:tcp_v6_connect
+kprobe:tcp_sendmsg
+kprobe:tcp_recvmsg
+```
+
+### Search for Specific Function
+
+If you don't specify a probe type, Retis searches both kprobes and tracepoints:
+
+```bash
+retis inspect -p 'ip6_output'
+```
+
+Output:
+
+```
+kprobe:ip6_output
+tp:net:ip6_output
+```
+
+## Use Cases
+
+### Planning Collection
+
+Before starting a collection, inspect which probes are available for your target:
+
+```bash
+# Check UDP-related probes
+retis inspect -p 'udp*'
+
+# Then use them in collection
+retis collect -p kprobe:udpv6_rcv -p kprobe:udp_rcv
+```
+
+### Troubleshooting
+
+If a probe fails to load during collection, use inspect to verify it exists and is compatible:
+
+```bash
+retis inspect -p 'kprobe:my_function'
+```
+
+If the probe doesn't appear in the output, it either doesn't exist or isn't compatible with Retis collectors.
+
+### Discovering Tracepoints
+
+Find tracepoints in specific subsystems:
+
+```bash
+# Network tracepoints
+retis inspect -p 'tp:net:*'
+
+# SKB tracepoints
+retis inspect -p 'tp:skb:*'
+
+# Netfilter tracepoints
+retis inspect -p 'tp:nf:*'
+```
+
+## How Compatibility Is Determined
+
+Retis only lists probes that are compatible with its collectors. A probe is considered compatible if:
+
+1. It has parameters that collectors can extract (e.g., `struct sk_buff *`)
+2. The probe signature matches what collectors expect
+3. The necessary BTF (BPF Type Format) information is available
+
+This filtering ensures you only see probes that will actually work with `retis collect`.
+
+## See Also
+
+<CardGroup cols={2}>
+  <Card title="collect command" icon="play" href="/commands/collect">
+    Use discovered probes in collection
+  </Card>
+  <Card title="Profiles" icon="sliders" href="/profiles/overview">
+    Pre-configured probe sets
+  </Card>
+</CardGroup>
