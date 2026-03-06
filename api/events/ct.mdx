@@ -1,0 +1,411 @@
+---
+title: Connection Tracking Event Section
+description: Conntrack state, tuples, and connection information
+---
+
+The connection tracking (ct) section provides information about netfilter connection tracking state and tuples.
+
+## Fields
+
+<ResponseField name="state" type="CtState" required>
+  Connection tracking state of the packet.
+</ResponseField>
+
+<ResponseField name="base" type="CtConnEvent" required>
+  Base connection information including original and reply tuples.
+</ResponseField>
+
+<ResponseField name="parent" type="CtConnEvent">
+  Parent connection information for related connections (e.g., FTP data connection).
+</ResponseField>
+
+## CtState
+
+Connection tracking state values:
+
+- `"established"` - Connection is established
+- `"related"` - Related to an established connection
+- `"new"` - New connection
+- `"reply"` - Reply direction (same as `IP_CT_ESTABLISHED_REPLY`)
+- `"related_reply"` - Related connection in reply direction
+- `"untracked"` - Connection is not tracked
+
+## CtConnEvent
+
+<Expandable title="Connection Fields">
+  <ResponseField name="zone_id" type="u16">
+    Conntrack zone ID. Zones provide isolation between different network namespaces or routing domains.
+  </ResponseField>
+
+  <ResponseField name="zone_dir" type="ZoneDir">
+    Zone direction:
+    - `"original"` - Original direction zone
+    - `"reply"` - Reply direction zone
+    - `"default"` - Default zone
+    - `"none"` - No zone
+  </ResponseField>
+
+  <ResponseField name="orig" type="CtTuple">
+    Original tuple (initiating direction).
+  </ResponseField>
+
+  <ResponseField name="reply" type="CtTuple">
+    Reply tuple (return direction).
+  </ResponseField>
+
+  <ResponseField name="tcp_state" type="string">
+    TCP connection state (only for TCP connections).
+    
+    Examples: `"ESTABLISHED"`, `"SYN_SENT"`, `"SYN_RECV"`, `"FIN_WAIT"`, `"TIME_WAIT"`, `"CLOSE"`
+  </ResponseField>
+
+  <ResponseField name="mark" type="u32">
+    Conntrack mark value. Can be set by iptables/nftables rules and used for routing decisions.
+  </ResponseField>
+
+  <ResponseField name="labels" type="u128">
+    Conntrack labels as a 128-bit bitfield. Used to tag connections for policy enforcement.
+  </ResponseField>
+
+  <ResponseField name="ct_status" type="u64" required>
+    Connection status bits from `ct->status`. See `enum ip_conntrack_status` in kernel headers.
+  </ResponseField>
+</Expandable>
+
+## CtTuple
+
+<Expandable title="Tuple Fields">
+  <ResponseField name="ip" type="CtIp">
+    IP address information.
+  </ResponseField>
+
+  <ResponseField name="proto" type="CtProto">
+    Protocol-specific information (TCP, UDP, or ICMP).
+  </ResponseField>
+</Expandable>
+
+### CtIp
+
+<Expandable title="IP Fields">
+  <ResponseField name="src" type="string">
+    Source IP address (IPv4 or IPv6).
+  </ResponseField>
+
+  <ResponseField name="dst" type="string">
+    Destination IP address (IPv4 or IPv6).
+  </ResponseField>
+
+  <ResponseField name="version" type="CtIpVersion">
+    IP version: `"v4"` or `"v6"`
+  </ResponseField>
+</Expandable>
+
+### CtProto
+
+Protocol-specific fields (one of):
+
+**TCP:**
+<Expandable title="CtTcp">
+  <ResponseField name="sport" type="u16">
+    Source port.
+  </ResponseField>
+  
+  <ResponseField name="dport" type="u16">
+    Destination port.
+  </ResponseField>
+</Expandable>
+
+**UDP:**
+<Expandable title="CtUdp">
+  <ResponseField name="sport" type="u16">
+    Source port.
+  </ResponseField>
+  
+  <ResponseField name="dport" type="u16">
+    Destination port.
+  </ResponseField>
+</Expandable>
+
+**ICMP:**
+<Expandable title="CtIcmp">
+  <ResponseField name="type" type="u8">
+    ICMP type.
+  </ResponseField>
+  
+  <ResponseField name="code" type="u8">
+    ICMP code.
+  </ResponseField>
+  
+  <ResponseField name="id" type="u16">
+    ICMP identifier.
+  </ResponseField>
+</Expandable>
+
+## Display Format
+
+### State and Status
+
+```
+ct_state {STATE} status {status_hex}
+```
+
+### TCP/UDP
+
+```
+{protocol} ({tcp_state}) orig [{src_ip}.{sport} > {dst_ip}.{dport}] 
+reply [{src_ip}.{sport} > {dst_ip}.{dport}] {zone} mark {mark} labels {labels_hex}
+```
+
+### ICMP
+
+```
+icmp orig [{src_ip} > {dst_ip} type {type} code {code} id {id}] 
+reply [{src_ip} > {dst_ip} type {type} code {code} id {id}] {zone}
+```
+
+### Parent Connection
+
+When present, parent connection appears on a new line:
+
+```
+\ parent [{parent_connection_info}]
+```
+
+## Example JSON
+
+### TCP Connection (Established)
+
+```json
+{
+  "ct": {
+    "state": "established",
+    "base": {
+      "zone_id": 0,
+      "zone_dir": "none",
+      "orig": {
+        "ip": {
+          "src": "10.0.1.100",
+          "dst": "93.184.216.34",
+          "version": "v4"
+        },
+        "proto": {
+          "tcp": {
+            "sport": 54321,
+            "dport": 80
+          }
+        }
+      },
+      "reply": {
+        "ip": {
+          "src": "93.184.216.34",
+          "dst": "10.0.1.100",
+          "version": "v4"
+        },
+        "proto": {
+          "tcp": {
+            "sport": 80,
+            "dport": 54321
+          }
+        }
+      },
+      "tcp_state": "ESTABLISHED",
+      "mark": 0,
+      "ct_status": 394
+    },
+    "parent": null
+  }
+}
+```
+
+### UDP with Zone
+
+```json
+{
+  "ct": {
+    "state": "new",
+    "base": {
+      "zone_id": 100,
+      "zone_dir": "original",
+      "orig": {
+        "ip": {
+          "src": "10.0.1.100",
+          "dst": "8.8.8.8",
+          "version": "v4"
+        },
+        "proto": {
+          "udp": {
+            "sport": 45678,
+            "dport": 53
+          }
+        }
+      },
+      "reply": {
+        "ip": {
+          "src": "8.8.8.8",
+          "dst": "10.0.1.100",
+          "version": "v4"
+        },
+        "proto": {
+          "udp": {
+            "sport": 53,
+            "dport": 45678
+          }
+        }
+      },
+      "tcp_state": null,
+      "mark": 42,
+      "labels": "0x0000000000000001",
+      "ct_status": 8
+    },
+    "parent": null
+  }
+}
+```
+
+### ICMP Echo
+
+```json
+{
+  "ct": {
+    "state": "new",
+    "base": {
+      "zone_id": 0,
+      "zone_dir": "none",
+      "orig": {
+        "ip": {
+          "src": "10.0.1.100",
+          "dst": "1.1.1.1",
+          "version": "v4"
+        },
+        "proto": {
+          "icmp": {
+            "type": 8,
+            "code": 0,
+            "id": 1234
+          }
+        }
+      },
+      "reply": {
+        "ip": {
+          "src": "1.1.1.1",
+          "dst": "10.0.1.100",
+          "version": "v4"
+        },
+        "proto": {
+          "icmp": {
+            "type": 0,
+            "code": 0,
+            "id": 1234
+          }
+        }
+      },
+      "tcp_state": null,
+      "mark": null,
+      "labels": null,
+      "ct_status": 8
+    },
+    "parent": null
+  }
+}
+```
+
+### Related Connection with Parent
+
+```json
+{
+  "ct": {
+    "state": "related",
+    "base": {
+      "zone_id": 0,
+      "zone_dir": "none",
+      "orig": {
+        "ip": {
+          "src": "10.0.1.100",
+          "dst": "93.184.216.34",
+          "version": "v4"
+        },
+        "proto": {
+          "tcp": {
+            "sport": 50000,
+            "dport": 20
+          }
+        }
+      },
+      "reply": {
+        "ip": {
+          "src": "93.184.216.34",
+          "dst": "10.0.1.100",
+          "version": "v4"
+        },
+        "proto": {
+          "tcp": {
+            "sport": 20,
+            "dport": 50000
+          }
+        }
+      },
+      "tcp_state": "SYN_SENT",
+      "mark": null,
+      "ct_status": 8
+    },
+    "parent": {
+      "zone_id": 0,
+      "zone_dir": "none",
+      "orig": {
+        "ip": {
+          "src": "10.0.1.100",
+          "dst": "93.184.216.34",
+          "version": "v4"
+        },
+        "proto": {
+          "tcp": {
+            "sport": 54321,
+            "dport": 21
+          }
+        }
+      },
+      "reply": {
+        "ip": {
+          "src": "93.184.216.34",
+          "dst": "10.0.1.100",
+          "version": "v4"
+        },
+        "proto": {
+          "tcp": {
+            "sport": 21,
+            "dport": 54321
+          }
+        }
+      },
+      "tcp_state": "ESTABLISHED",
+      "mark": null,
+      "ct_status": 394
+    }
+  }
+}
+```
+
+## When This Section Appears
+
+The ct section is populated when:
+- The `ct` collector is enabled (`-c ct`)
+- The probe has access to connection tracking information
+- The packet is being tracked by netfilter conntrack
+
+## Connection Status Bits
+
+The `ct_status` field is a bitfield. Common bits (see kernel's `enum ip_conntrack_status`):
+
+- `0x001` (1) - IPS_EXPECTED
+- `0x002` (2) - IPS_SEEN_REPLY  
+- `0x004` (4) - IPS_ASSURED
+- `0x008` (8) - IPS_CONFIRMED
+- `0x010` (16) - IPS_SRC_NAT
+- `0x020` (32) - IPS_DST_NAT
+- `0x040` (64) - IPS_SEQ_ADJUST
+- `0x080` (128) - IPS_SRC_NAT_DONE
+- `0x100` (256) - IPS_DST_NAT_DONE
+
+<Note>
+Conntrack information is only available when netfilter connection tracking is active. This typically requires iptables/nftables rules or NAT to be configured.
+</Note>

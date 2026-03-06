@@ -1,0 +1,377 @@
+---
+title: OpenvSwitch Event Section
+description: OVS datapath events including upcalls, actions, and flow operations
+---
+
+The OVS section captures OpenvSwitch datapath events, providing visibility into packet processing, upcalls to userspace, flow operations, and action execution.
+
+## Event Types
+
+The OVS section uses a tagged union with an `event_type` field that determines which event structure is present:
+
+<ResponseField name="event_type" type="string" required>
+  Type of OVS event. One of:
+  - `"upcall"` - Upcall initiated from kernel to userspace
+  - `"upcall_enqueue"` - Packet enqueued for userspace processing
+  - `"upcall_return"` - Upcall completed
+  - `"recv_upcall"` - Userspace received the upcall
+  - `"flow_operation"` - Userspace flow operation (put/exec)
+  - `"action_execute"` - Datapath action execution
+  - `"flow_lookup"` - Datapath flow lookup result
+</ResponseField>
+
+## Upcall Event
+
+Indicates the start of an upcall from kernel datapath to userspace.
+
+<Expandable title="Upcall Fields">
+  <ResponseField name="cmd" type="u8">
+    OVS packet command:
+    - `0` = UNSPEC
+    - `1` = MISS (flow table miss)
+    - `2` = ACTION (explicit userspace action)
+    - `3` = EXEC (execute in userspace)
+  </ResponseField>
+
+  <ResponseField name="port" type="u32">
+    Datapath port number where packet arrived.
+  </ResponseField>
+
+  <ResponseField name="cpu" type="u32">
+    CPU ID where upcall was initiated.
+  </ResponseField>
+</Expandable>
+
+**Display:** `upcall (miss) port 1 cpu 0`
+
+## Upcall Enqueue Event
+
+Packet (or fragment) enqueued for userspace processing.
+
+<Expandable title="Upcall Enqueue Fields">
+  <ResponseField name="ret" type="i32">
+    Return code. Non-zero indicates failure (likely packet drop).
+  </ResponseField>
+
+  <ResponseField name="cmd" type="u8">
+    Command type (see Upcall Event).
+  </ResponseField>
+
+  <ResponseField name="port" type="u32">
+    Port number.
+  </ResponseField>
+
+  <ResponseField name="upcall_ts" type="u64">
+    Timestamp of the original upcall.
+  </ResponseField>
+
+  <ResponseField name="upcall_cpu" type="u32">
+    CPU where upcall was initiated.
+  </ResponseField>
+
+  <ResponseField name="queue_id" type="u32">
+    Tracking ID for correlating events.
+  </ResponseField>
+</Expandable>
+
+**Display:** `upcall_enqueue (miss) (0/7322460997041) q 1234 ret 0`
+
+## Upcall Return Event
+
+Upcall completed and returned to kernel.
+
+<Expandable title="Upcall Return Fields">
+  <ResponseField name="upcall_ts" type="u64">
+    Timestamp of the original upcall.
+  </ResponseField>
+
+  <ResponseField name="upcall_cpu" type="u32">
+    CPU where upcall was initiated.
+  </ResponseField>
+
+  <ResponseField name="ret" type="i32">
+    Return value from upcall.
+  </ResponseField>
+</Expandable>
+
+**Display:** `upcall_ret (0/7322460997041) ret 0`
+
+## Receive Upcall Event
+
+Userspace received and is processing the upcall.
+
+<Expandable title="Receive Upcall Fields">
+  <ResponseField name="type" type="u32">
+    Upcall type.
+  </ResponseField>
+
+  <ResponseField name="pkt_size" type="u32">
+    Packet size in bytes.
+  </ResponseField>
+
+  <ResponseField name="key_size" type="u64">
+    Flow key size.
+  </ResponseField>
+
+  <ResponseField name="queue_id" type="u32">
+    Tracking ID.
+  </ResponseField>
+
+  <ResponseField name="batch_ts" type="u64">
+    Timestamp when batch processing started.
+  </ResponseField>
+
+  <ResponseField name="batch_idx" type="u8">
+    Position within the batch.
+  </ResponseField>
+</Expandable>
+
+**Display:** `upcall_recv q 1234 pkt_size 98`
+
+## Flow Operation Event
+
+Userspace flow operation (install flow or execute actions).
+
+<Expandable title="Flow Operation Fields">
+  <ResponseField name="op_type" type="string">
+    Operation type:
+    - `"exec"` - Execute actions without installing flow
+    - `"put"` - Install flow in datapath
+  </ResponseField>
+
+  <ResponseField name="queue_id" type="u32">
+    Tracking ID.
+  </ResponseField>
+
+  <ResponseField name="batch_ts" type="u64">
+    Batch start timestamp.
+  </ResponseField>
+
+  <ResponseField name="batch_idx" type="u8">
+    Position within batch.
+  </ResponseField>
+</Expandable>
+
+**Display:** `flow_put q 1234 ts 7322460997041 (0)`
+
+## Action Execute Event
+
+Datapath executing an action on a packet.
+
+<Expandable title="Action Execute Fields">
+  <ResponseField name="action" type="OvsAction">
+    Specific action being executed (see Action Types below).
+  </ResponseField>
+
+  <ResponseField name="recirc_id" type="u32">
+    Recirculation ID for packet reprocessing.
+  </ResponseField>
+
+  <ResponseField name="queue_id" type="u32">
+    Tracking ID (if action came from upcall).
+  </ResponseField>
+</Expandable>
+
+**Display:** `exec oport 2` or `[recirc_id 0x10] exec ct zone 5`
+
+## Flow Lookup Event
+
+Result of a datapath flow table lookup.
+
+<Expandable title="Flow Lookup Fields">
+  <ResponseField name="flow" type="u64">
+    Flow pointer (0 indicates miss).
+  </ResponseField>
+
+  <ResponseField name="sf_acts" type="u64">
+    Actions pointer.
+  </ResponseField>
+
+  <ResponseField name="ufid" type="Ufid">
+    Unique Flow ID (UUID format).
+  </ResponseField>
+
+  <ResponseField name="n_mask_hit" type="u32">
+    Number of mask table lookups.
+  </ResponseField>
+
+  <ResponseField name="n_cache_hit" type="u32">
+    Number of cache hits.
+  </ResponseField>
+
+  <ResponseField name="dpflow" type="string">
+    Datapath flow string representation.
+  </ResponseField>
+
+  <ResponseField name="ofpflows" type="array<string>">
+    OpenFlow flow rules that generated this datapath flow.
+  </ResponseField>
+</Expandable>
+
+**Flow hit:** `flow hit ufid 12345678-abcd-ef00-1234-567890abcdef mask 1 cache 0`
+
+**Flow miss:** `flow miss mask 3 cache 2`
+
+## Action Types
+
+The `action` field in Action Execute events can be one of:
+
+<Expandable title="Action Types">
+  - **output** - Send packet to port
+    - `port`: Output port number
+  
+  - **userspace** - Send to userspace
+  
+  - **recirc** - Recirculate packet
+    - `id`: Recirculation ID
+  
+  - **ct** - Connection tracking
+    - `zone_id`: CT zone
+    - `flags`: CT flags
+    - `nat`: NAT configuration (optional)
+  
+  - **set** / **set_masked** - Set tunnel metadata
+  
+  - **push_vlan** / **pop_vlan** - VLAN manipulation
+  
+  - **push_mpls** / **pop_mpls** - MPLS manipulation
+  
+  - **sample** - Sample packet
+  
+  - **hash** - Hash packet
+  
+  - **trunc** - Truncate packet
+  
+  - **push_eth** / **pop_eth** - Ethernet header manipulation
+  
+  - **ct_clear** - Clear CT information
+  
+  - **meter** - Rate limiting
+  
+  - **clone** - Clone packet
+  
+  - **drop** - Explicit drop
+    - `reason`: Drop reason code
+</Expandable>
+
+## Example JSON
+
+### Upcall (Flow Miss)
+
+```json
+{
+  "ovs": {
+    "event_type": "upcall",
+    "cmd": 1,
+    "port": 4195744766,
+    "cpu": 0
+  }
+}
+```
+
+### Flow Lookup Hit
+
+```json
+{
+  "ovs": {
+    "event_type": "flow_lookup",
+    "flow": 18446623349161350912,
+    "sf_acts": 18446623349161360000,
+    "ufid": [305419896, 2863311530, 1431655765, 2863311530],
+    "n_mask_hit": 1,
+    "n_cache_hit": 0,
+    "dpflow": "recirc_id(0),in_port(1),eth_type(0x0800),ipv4(src=10.0.1.100,dst=10.0.2.200)",
+    "ofpflows": [
+      "table=0, priority=100,ip,nw_src=10.0.1.0/24 actions=output:2"
+    ]
+  }
+}
+```
+
+### Action Execute (Output)
+
+```json
+{
+  "ovs": {
+    "event_type": "action_execute",
+    "action": {
+      "action": "output",
+      "port": 2
+    },
+    "recirc_id": 0,
+    "queue_id": 1361394472
+  }
+}
+```
+
+### Action Execute (CT with NAT)
+
+```json
+{
+  "ovs": {
+    "event_type": "action_execute",
+    "action": {
+      "action": "ct",
+      "zone_id": 20,
+      "flags": 485,
+      "nat": {
+        "dir": "dst",
+        "min_addr": "10.244.1.3",
+        "max_addr": "10.244.1.30",
+        "min_port": 36895,
+        "max_port": 36900
+      }
+    },
+    "recirc_id": 34,
+    "queue_id": null
+  }
+}
+```
+
+### Flow Operation (Put)
+
+```json
+{
+  "ovs": {
+    "event_type": "flow_operation",
+    "op_type": "put",
+    "queue_id": 3316322986,
+    "batch_ts": 61096237019698,
+    "batch_idx": 0
+  }
+}
+```
+
+## When This Section Appears
+
+The OVS section is populated when:
+- The `ovs` collector is enabled (`-c ovs`)
+- OpenvSwitch kernel module is loaded
+- Packets traverse OVS bridges
+- OVS probes are attached
+
+## Correlating Events
+
+Use tracking fields to correlate related events:
+
+1. **queue_id** - Links upcall_enqueue, recv_upcall, flow_operation, and action_execute
+2. **upcall_ts + upcall_cpu** - Links upcall, upcall_return
+3. **recirc_id** - Tracks packet recirculation
+4. **ufid** - Identifies flows across lookup and flow_operation events
+
+### Example Event Flow
+
+```
+1. upcall (miss) port 1 cpu 0
+2. upcall_enqueue (miss) (0/7322460997041) q 1234 ret 0
+3. upcall_recv q 1234 pkt_size 98
+4. flow_put q 1234 ts 7322461000000 (0)
+5. exec oport 2 q 1234
+6. upcall_ret (0/7322460997041) ret 0
+7. flow hit ufid 12345678-abcd-... mask 1 cache 0
+8. exec oport 2
+```
+
+<Note>
+The OVS collector provides deep visibility into OpenvSwitch packet processing. Combine with `skb` and `skb-tracking` collectors to see both OVS decisions and actual packet data.
+</Note>

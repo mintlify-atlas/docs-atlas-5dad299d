@@ -1,0 +1,148 @@
+---
+title: Collectors
+description: Understanding Retis collectors and their role in event collection
+---
+
+Collectors are optional data retrievers and event section producers used during event collection. They are responsible for handling specific data types (e.g., `skb`) or logical parts of the networking stack (e.g., conntrack).
+
+## How Collectors Work
+
+Collectors operate during the `collect` command phase. When you run `retis collect`, collectors:
+
+- Install probes at strategic points in the kernel (some collectors)
+- Gather data when those probes are triggered
+- Generate structured event sections with the collected information
+
+The `skb` collector, for example, doesn't install probes itself. Instead, it gathers data whenever an `skb` (socket buffer) is available in probe arguments. If you add a probe on `kfree_skb_reason`, the `skb` collector automatically extracts data from the `skb` argument.
+
+<Note>
+If no collector is explicitly enabled, Retis will try to load all collectors if their individual requirements are met (e.g., the `ovs` collector requires the OpenVSwitch kernel module to be loaded).
+</Note>
+
+## Selecting Collectors
+
+You can control which collectors to use with the `--collectors` argument:
+
+```bash
+# Auto-load all available collectors
+$ retis collect
+Collector(s) started: skb-tracking, skb, skb-drop, ovs, nft, ct
+```
+
+```bash
+# Explicitly select specific collectors
+$ retis collect -c skb,skb-drop
+4 probe(s) loaded
+```
+
+When collectors are explicitly requested, they become mandatory and Retis will fail if prerequisites aren't met. You can mix `auto` with explicit collectors:
+
+```bash
+# Require skb collector, auto-load others
+$ retis collect --collectors skb,auto
+```
+
+## Available Collectors
+
+<CardGroup cols={2}>
+  <Card title="skb" icon="cube" href="/collectors/skb">
+    Extracts packet information from socket buffer structures
+  </Card>
+  
+  <Card title="skb-tracking" icon="route" href="/collectors/skb-tracking">
+    Reports packet tracking IDs for flow reconstruction
+  </Card>
+  
+  <Card title="skb-drop" icon="ban" href="/collectors/skb-drop">
+    Captures packet drop reasons from the kernel
+  </Card>
+  
+  <Card title="ovs" icon="network-wired" href="/collectors/ovs">
+    Tracks packets through OpenVSwitch datapath
+  </Card>
+  
+  <Card title="nft" icon="shield" href="/collectors/nft">
+    Provides insights into Netfilter rules and verdicts
+  </Card>
+  
+  <Card title="ct" icon="link" href="/collectors/ct">
+    Reports conntrack status and connection information
+  </Card>
+  
+  <Card title="dev" icon="ethernet" href="/collectors/dev">
+    Collects network device information
+  </Card>
+  
+  <Card title="ns" icon="folder" href="/collectors/ns">
+    Retrieves namespace information
+  </Card>
+</CardGroup>
+
+## Collector Summary
+
+| Collector    | Data Collected      | Installs Probes | Event Section |
+| ------------ | ------------------- | --------------- | ------------- |
+| skb          | Packet information  | No              | skb, packet   |
+| skb-drop     | Drop reason         | Yes (1)         | skb-drop      |
+| skb-tracking | Packet tracking ID  | No*             | skb-tracking  |
+| ovs          | OpenVSwitch data    | Yes (many)      | ovs           |
+| nft          | Nftables context    | Yes (1)         | nft           |
+| ct           | Conntrack info      | No              | ct            |
+| dev          | Net device          | No              | dev           |
+| ns           | Namespace           | No              | netns         |
+
+<Note>
+*Probes for tracking packets are always installed by the Retis core.
+</Note>
+
+## Collector-Specific Options
+
+Some collectors provide additional configuration options:
+
+### skb Collector
+
+The `--skb-sections` option controls which parts of the socket buffer metadata to retrieve:
+
+```bash
+$ retis collect -c skb --skb-sections meta,packet
+```
+
+See `retis collect --help` for all available sections.
+
+### nft Collector
+
+The `--nft-verdicts` option filters which Netfilter verdicts to report:
+
+```bash
+# Only report drops
+$ retis collect -c nft --nft-verdicts drop
+
+# Report drops and accepts (default)
+$ retis collect -c nft --nft-verdicts drop,accept
+```
+
+### ovs Collector
+
+The `--ovs-track` flag enables USDT probes and packet tracking through OVS userspace:
+
+```bash
+$ retis collect -c ovs --ovs-track
+```
+
+The `--ovs-enrich-flows` option queries the running OVS daemon for flow information:
+
+```bash
+$ retis collect -c ovs --ovs-enrich-flows
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Filtering" icon="filter" href="/concepts/filtering">
+    Learn how to filter events by packet content or metadata
+  </Card>
+  
+  <Card title="Tracking" icon="route" href="/concepts/tracking">
+    Understand how packet tracking works across the stack
+  </Card>
+</CardGroup>

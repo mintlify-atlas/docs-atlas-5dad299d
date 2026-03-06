@@ -1,0 +1,272 @@
+---
+title: "retis collect"
+description: "Collect and trace network events in real-time"
+icon: "download"
+---
+
+The `collect` command is the primary entry point for tracing packets in the Linux networking stack. It installs probes, gathers events, and can either display them instantly or save them to a file for later processing.
+
+## Usage
+
+```bash
+retis collect [OPTIONS]
+```
+
+## Overview
+
+The collect command uses "collectors" to retrieve data and emit events. Collectors extract data from different parts of the kernel or userspace daemons using eBPF. Some install probes automatically, while each collector specializes in retrieving specific data.
+
+## Core Options
+
+<ParamField path="--collectors" type="string" default="auto">
+  Comma-separated list of collectors to enable.
+  
+  Available collectors:
+  - `auto` - Enable all collectors if prerequisites are met
+  - `skb-tracking` - Packet tracking identifiers
+  - `skb` - Packet information
+  - `skb-drop` - Drop reason information
+  - `ovs` - OpenVSwitch data
+  - `nft` - Nftables context
+  - `ct` - Conntrack information
+  - `dev` - Network device information
+  - `ns` - Namespace information
+
+  ```bash
+  retis collect --collectors skb,skb-drop,ct
+  ```
+</ParamField>
+
+<ParamField path="--probe" type="string">
+  Add a probe on the given target. Can be used multiple times.
+  
+  Probes follow the `[TYPE:]TARGET[/OPTIONS]` pattern.
+  
+  **Valid types:**
+  - `kprobe` or `k` - Kernel probes
+  - `kretprobe` or `kr` - Kernel return probes
+  - `raw_tracepoint` or `tp` - Kernel tracepoints
+  
+  **Examples:**
+  ```bash
+  # Add multiple probes
+  retis collect --probe tp:skb:kfree_skb --probe kprobe:consume_skb
+  
+  # Use wildcards
+  retis collect --probe "kprobe:tcp_*"
+  
+  # Enable stack traces for a specific probe
+  retis collect -p skb:kfree_skb/stack -p consume_skb
+  ```
+</ParamField>
+
+## Filtering Options
+
+<ParamField path="--filter-packet" type="string">
+  Add a packet filter using pcap-filter syntax.
+  
+  ```bash
+  retis collect --filter-packet "tcp port 443"
+  retis collect -f "arp or icmp"
+  ```
+</ParamField>
+
+<ParamField path="--filter-meta" type="string">
+  Add a metadata filter to match kernel structure fields.
+  
+  Syntax: `sk_buff.member1.[...].memberN.member_leaf [==|<=|>=|!=] value`
+  
+  ```bash
+  # Filter by network interface name
+  retis collect --filter-meta 'sk_buff.dev.name == "eth0"'
+  
+  # Filter by network namespace
+  retis collect -m 'sk_buff.dev.nd_net.net.ns.inum == 4026531840'
+  ```
+</ParamField>
+
+## Output Options
+
+<ParamField path="--out" type="path" default="retis.data">
+  Write events to a file rather than stdout.
+  
+  If the flag is used without a filename, defaults to `retis.data`.
+  
+  ```bash
+  retis collect --out events.data
+  retis collect -o  # Uses retis.data
+  ```
+</ParamField>
+
+<ParamField path="--out-rotate" type="string">
+  Rotate the output file once a size limit is reached.
+  
+  Requires `--out`. The limit must be suffixed with a size unit (MB, GB).
+  
+  ```bash
+  retis collect --out events.data --out-rotate 64MB
+  ```
+</ParamField>
+
+<ParamField path="--print" type="boolean">
+  Write events to stdout even if `--out` is used.
+  
+  ```bash
+  retis collect --out events.data --print
+  ```
+</ParamField>
+
+<ParamField path="--format" type="enum" default="multi-line">
+  Format used when printing events.
+  
+  Options: `multi-line`, `single-line`
+  
+  ```bash
+  retis collect --format single-line
+  ```
+</ParamField>
+
+## Advanced Options
+
+<ParamField path="--stack" type="boolean">
+  Include stack traces in kernel events.
+  
+  ```bash
+  retis collect --stack
+  ```
+</ParamField>
+
+<ParamField path="--probe-stack" type="boolean">
+  Automatically add probes based on stack traces.
+  
+  This mode evaluates stack traces and adds additional kprobes at runtime.
+  
+  **Requirements:**
+  - A filter is required (`--filter-packet` and/or `--filter-meta`)
+  - If no explicit probe is given, uses `tp:skb:kfree_skb` and `tp:skb:consume_skb`
+  
+  ```bash
+  retis collect --probe-stack -f "tcp port 80"
+  ```
+</ParamField>
+
+<ParamField path="--cmd" type="string">
+  Execute a command and terminate collection once done.
+  
+  ```bash
+  retis collect --cmd "ping -c 5 example.com"
+  ```
+</ParamField>
+
+<ParamField path="--allow-system-changes" type="boolean">
+  Allow system changes needed for full tracing functionality.
+  
+  This includes:
+  - Mounting tracefs to `/sys/kernel/tracing`
+  - Creating nftables dummy table (for nft collector)
+  
+  ```bash
+  retis collect --allow-system-changes
+  ```
+</ParamField>
+
+<ParamField path="--kconf" type="path">
+  Path to kernel configuration file.
+  
+  Default: auto-detect
+  
+  ```bash
+  retis collect --kconf /boot/config-6.3.8-200.fc38.x86_64
+  ```
+</ParamField>
+
+<ParamField path="--utc" type="boolean">
+  Print timestamps as UTC instead of monotonic.
+  
+  ```bash
+  retis collect --utc
+  ```
+</ParamField>
+
+<ParamField path="-e" type="boolean">
+  Print link-layer information from packets.
+  
+  ```bash
+  retis collect -e
+  ```
+</ParamField>
+
+## Examples
+
+<CodeGroup>
+```bash Basic collection
+# Use default collectors and probes
+retis collect
+```
+
+```bash Filter by port
+# Collect only TCP traffic on port 443
+retis collect -f "tcp port 443"
+```
+
+```bash Save to file
+# Save events to file and print to console
+retis collect -o events.data --print
+```
+
+```bash Specific collectors
+# Use specific collectors with custom probes
+retis collect -c skb,skb-drop,ct -p tp:skb:kfree_skb
+```
+
+```bash Network namespace filtering
+# Filter packets by network namespace and interface
+retis collect -m 'sk_buff.dev.name == "eth0"' -f "icmp"
+```
+
+```bash Drop monitoring
+# Monitor packet drops with nftables verdicts
+retis collect --allow-system-changes -p ip_local_deliver \
+  --nft-verdicts drop -f 'udp port 8080' -o
+```
+</CodeGroup>
+
+## Common Use Cases
+
+### Troubleshooting packet drops
+
+```bash
+retis collect -c skb-drop --probe tp:skb:kfree_skb -f "host 10.0.0.1"
+```
+
+### Tracing OpenVSwitch flows
+
+```bash
+retis collect -c ovs,skb-tracking --allow-system-changes
+```
+
+### Following a specific connection
+
+```bash
+retis collect -f "tcp port 8080" -m 'sk_buff.dev.name == "eth0"' --stack
+```
+
+### Limited duration collection
+
+```bash
+retis collect --cmd "sleep 30" -o capture.data
+```
+
+## Default Behavior
+
+When no options are specified:
+- All collectors are enabled if prerequisites are met
+- Default probes: `tp:net:netif_receive_skb` and `tp:net:net_dev_start_xmit`
+- Events are printed to stdout
+- Multi-line format is used
+
+## See Also
+
+- [print](/commands/print) - Display stored events
+- [sort](/commands/sort) - Sort events by tracking ID
+- [pcap](/commands/pcap) - Generate pcap files from events

@@ -1,0 +1,169 @@
+---
+title: "retis print"
+description: "Display stored events to stdout"
+icon: "print"
+---
+
+The `print` command reads events from a file and displays them to stdout with various formatting options.
+
+## Usage
+
+```bash
+retis print [INPUT] [OPTIONS]
+```
+
+## Arguments
+
+<ParamField path="INPUT" type="path" default="retis.data">
+  Input file containing stored events.
+  
+  Can be:
+  - A single file path (e.g., `events.data`)
+  - A range of rotated files (e.g., `events.data[0-5]`)
+  
+  If not specified, defaults to `retis.data`.
+  
+  ```bash
+  retis print events.data
+  retis print  # Uses retis.data
+  ```
+</ParamField>
+
+## Options
+
+<ParamField path="--format" type="enum" default="multi-line">
+  Format used when printing events.
+  
+  Options:
+  - `multi-line` - Detailed multi-line output (default)
+  - `single-line` - Compact single-line output
+  
+  ```bash
+  retis print --format single-line
+  retis print --format multi-line
+  ```
+</ParamField>
+
+<ParamField path="--utc" type="boolean">
+  Print timestamps as UTC instead of monotonic timestamps.
+  
+  ```bash
+  retis print --utc
+  ```
+</ParamField>
+
+<ParamField path="-e" type="boolean">
+  Print link-layer information from packets.
+  
+  ```bash
+  retis print -e
+  ```
+</ParamField>
+
+## Examples
+
+<CodeGroup>
+```bash Basic printing
+# Print events from default file
+retis print
+```
+
+```bash Custom file
+# Print from a specific file
+retis print capture.data
+```
+
+```bash Single-line format
+# Use compact single-line format
+retis print --format single-line
+```
+
+```bash UTC timestamps
+# Display timestamps in UTC
+retis print --utc events.data
+```
+
+```bash With link-layer info
+# Include Ethernet header details
+retis print -e capture.data
+```
+
+```bash Rotated files
+# Print from a range of rotated files
+retis print events.data[0-10]
+```
+</CodeGroup>
+
+## Output Example
+
+### Multi-line format (default)
+
+```
+136852156905 (3) [swapper/3] 0 [k] ip_local_deliver #1fdd03636dffff889641716940 (skb ffff889642506300)
+  172.16.42.1.39677 > 172.16.42.2.8080 tos 0x0 ttl 64 id 17803 off 0 [DF] len 31 proto UDP (17) len 3
+  ns 0x1/4026531833 if 2 (eth0) rxif 2
+  ct_state NEW status 0x100 udp orig [172.16.42.1.39677 > 172.16.42.2.8080]
+```
+
+### Single-line format
+
+```
+136852156905 (3) [swapper/3] 0 [k] ip_local_deliver #1fdd03636dffff889641716940 172.16.42.1.39677 > 172.16.42.2.8080
+```
+
+## File Types
+
+The print command automatically detects the file type:
+
+- **Event files** - Raw events from `retis collect`
+- **Series files** - Sorted events from `retis sort`
+
+Both formats are printed appropriately.
+
+## Paging
+
+When output is longer than the terminal height, a pager is automatically used.
+
+Control paging behavior:
+
+```bash
+# Use a specific pager
+PAGER=more retis print
+
+# Disable paging
+NOPAGER=1 retis print
+```
+
+## Common Use Cases
+
+### Quick review of captured events
+
+```bash
+retis print
+```
+
+### Search for specific patterns
+
+```bash
+retis print | grep "tcp port 443"
+```
+
+### Export to text file
+
+```bash
+retis print events.data > output.txt
+```
+
+### Compare different captures
+
+```bash
+retis print before.data > before.txt
+retis print after.data > after.txt
+diff before.txt after.txt
+```
+
+## See Also
+
+- [collect](/commands/collect) - Collect events
+- [sort](/commands/sort) - Sort events by tracking ID
+- [pcap](/commands/pcap) - Generate pcap files

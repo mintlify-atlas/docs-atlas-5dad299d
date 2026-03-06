@@ -1,0 +1,207 @@
+---
+title: Installation
+description: Install Retis on your system using containers, packages, or from source
+---
+
+Retis can be installed from a container image, [COPR](https://copr.fedorainfracloud.org/coprs/g/retis/retis/) for rpm-compatible distributions, or from sources.
+
+## Installation Methods
+
+<CardGroup cols={2}>
+  <Card title="Fedora Package" icon="fedora" href="#fedora">
+    Official package for Fedora 43+
+  </Card>
+  <Card title="Container Image" icon="docker" href="#container-image">
+    Run Retis in a container with Podman or Docker
+  </Card>
+  <Card title="COPR Repository" icon="box" href="#copr">
+    RPM packages for Fedora, RHEL, and EPEL
+  </Card>
+  <Card title="From Source" icon="code" href="#from-sources">
+    Build Retis from source code
+  </Card>
+</CardGroup>
+
+## Fedora
+
+Starting with Fedora 43, Retis is available as an official package.
+
+```bash
+dnf -y install retis
+retis --help
+```
+
+## Container Image
+
+We provide a script to run Retis in a container for x86_64 and aarch64 targets. The current directory is mounted with read-write permissions to the container working directory, allowing Retis to read and write files (e.g., events, pcap). Both Podman and Docker runtimes are supported (auto-detected by the script).
+
+<Steps>
+  <Step title="Download the container script">
+    ```bash
+    curl -O https://raw.githubusercontent.com/retis-org/retis/main/tools/retis_in_container.sh
+    chmod +x retis_in_container.sh
+    ```
+  </Step>
+  
+  <Step title="Run Retis in a container">
+    ```bash
+    ./retis_in_container.sh --help
+    ```
+  </Step>
+</Steps>
+
+### Container Options
+
+<CodeGroup>
+
+```bash Latest Stable (Default)
+./retis_in_container.sh --help
+```
+
+```bash Latest Daily Build
+RETIS_TAG=next ./retis_in_container.sh --help
+```
+
+```bash Specific Version
+RETIS_TAG=v1.5.0 ./retis_in_container.sh --help
+```
+
+```bash Custom Registry
+RETIS_IMAGE=my-registry.example.com/retis ./retis_in_container.sh --help
+```
+
+</CodeGroup>
+
+<Note>
+  By default, the script uses the latest stable version of Retis. Available tags can be seen on [quay.io](https://quay.io/repository/retis/retis?tab=tags).
+</Note>
+
+<Warning>
+  The `next` tag points to the latest daily build of the [main](https://github.com/retis-org/retis/tree/main) branch. Using this tag allows access to the latest features but might not be fully functional.
+</Warning>
+
+### Environment Variables
+
+The container script supports the following environment variables:
+
+- `RETIS_TAG` - Set a specific version tag
+- `RETIS_IMAGE` - Use an alternate image location (for disconnected environments)
+- `PAGER` and `NOPAGER` - Control pager behavior (same as with the Retis binary)
+- `OVS_RUNDIR` - Specify OVS runtime directory (default: `/var/run/openvswitch`)
+
+## COPR
+
+RPM packages for Fedora (currently supported releases including Rawhide), RHEL (>= 8) and EPEL (>= 8) are available.
+
+<CodeGroup>
+
+```bash Fedora/Modern RHEL
+dnf -y copr enable @retis/retis
+dnf -y install retis
+retis --help
+```
+
+```bash Older Distributions
+yum -y copr enable @retis/retis
+yum -y install retis
+retis --help
+```
+
+</CodeGroup>
+
+## From Sources
+
+Retis depends on the following (in addition to Git and Cargo):
+
+- rust >= 2021
+- clang
+- jq
+- libelf
+- libpcap
+- llvm
+- make
+- pkg-config
+
+<Note>
+  If the `python` feature is used (which is by default), the Python3 shared libraries and headers must be available.
+</Note>
+
+### Install Dependencies
+
+<CodeGroup>
+
+```bash Fedora
+dnf -y install git cargo clang elfutils-libelf-devel python3-devel \
+    jq libpcap-devel llvm make pkgconf-pkg-config
+```
+
+```bash Ubuntu
+apt update
+apt -y install git cargo clang jq libelf-dev libpcap-dev python3-dev \
+    llvm make pkg-config
+```
+
+</CodeGroup>
+
+### Build Retis
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone --depth 1 https://github.com/retis-org/retis
+    cd retis
+    ```
+  </Step>
+  
+  <Step title="Build the release binary">
+    ```bash
+    make release
+    ./target/release/retis --help
+    ```
+  </Step>
+  
+  <Step title="Install profiles">
+    Profiles should be installed in either `/usr/share/retis/profiles` or `$HOME/.config/retis/profiles`.
+    
+    ```bash
+    mkdir -p /usr/share/retis/profiles
+    cp retis/profiles/* /usr/share/retis/profiles
+    ```
+  </Step>
+</Steps>
+
+### Cross-Compilation
+
+Retis can be cross-compiled and is currently supported on x86, x86-64 and aarch64. The target is defined using the `CARGO_BUILD_TARGET` environment variable.
+
+```bash
+CARGO_BUILD_TARGET=aarch64-unknown-linux-gnu \
+    PYO3_CROSS_LIB_DIR=sysroot/usr/lib/python3.14 \
+    make release
+file ./target/aarch64-unknown-linux-gnu/release/retis
+# [...] ARM aarch64, [...]
+```
+
+<Note>
+  When python support is built (enabled by default), `PYO3_CROSS_LIB_DIR=` needs to be set to the directory containing the target's libpython dynamic shared object. To disable Python support, use `CARGO_CMD_OPTS=--no-default-features`.
+</Note>
+
+## Running as Non-Root
+
+Retis can run as non-root if it has the right capabilities. Note that doing this alone often means `tracefs` won't be available as it's usually owned by `root` only and Retis won't be able to fully filter probes.
+
+```bash
+sudo setcap cap_sys_admin,cap_bpf,cap_syslog=ep $(which retis)
+retis collect
+```
+
+## Shell Auto-Completion
+
+Retis can generate completion files for shells (Bash, Zsh, Fish, etc.). For example, to enable auto-completion of Retis commands in Bash:
+
+```bash
+# Add to .bashrc
+source <(retis sh-complete --shell bash)
+```
+
+After adding this line to your `.bashrc`, command parameters will be auto-completed when pressing Tab.

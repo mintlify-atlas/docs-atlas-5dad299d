@@ -1,0 +1,445 @@
+---
+title: Event Structure
+description: Understanding the JSON structure and architecture of Retis events
+---
+
+Retis events use a flexible JSON structure where each event consists of multiple optional sections. This architecture allows different collectors to contribute relevant information to the same event.
+
+## Event File Format
+
+A Retis event file contains a top-level object with metadata and an array of events:
+
+```json
+{
+  "version": "0.1.0",
+  "hostname": "mymachine",
+  "kernel": "6.0.8-300.fc37.x86_64",
+  "events": [
+    { /* event 1 */ },
+    { /* event 2 */ },
+    ...
+  ]
+}
+```
+
+## Event Sections
+
+Each event is composed of optional sections. The only mandatory section is `common`, which contains basic timing and task information.
+
+### Section Overview
+
+<Accordion title="common - Basic Event Information">
+  Always present. Contains timestamp, CPU, and task information.
+  
+  ```json
+  {
+    "common": {
+      "timestamp": 7322460997041,
+      "smp_id": 5,
+      "task": {
+        "pid": 100854,
+        "tgid": 100854,
+        "comm": "ping"
+      }
+    }
+  }
+  ```
+  
+  **Fields:**
+  - `timestamp`: CLOCK_MONOTONIC nanoseconds
+  - `smp_id`: SMP processor ID (CPU number)
+  - `task.pid`: Process ID
+  - `task.tgid`: Thread group ID
+  - `task.comm`: Process/thread name (16 chars max)
+</Accordion>
+
+<Accordion title="kernel - Kernel Probe Information">
+  Present when event comes from a kernel probe.
+  
+  ```json
+  {
+    "kernel": {
+      "symbol": "kfree_skb_reason",
+      "probe_type": "kprobe",
+      "stack_trace": [
+        "kfree_skb_reason+0x1",
+        "tcp_v4_rcv+0x15c",
+        "ip_local_deliver_finish+0x67"
+      ]
+    }
+  }
+  ```
+  
+  **Fields:**
+  - `symbol`: Kernel function name
+  - `probe_type`: One of `kprobe`, `kretprobe`, or `raw_tracepoint`
+  - `stack_trace`: Optional kernel stack trace (when enabled)
+</Accordion>
+
+<Accordion title="skb-tracking - Packet Tracking">
+  Identifies and tracks packets across the kernel network stack.
+  
+  ```json
+  {
+    "skb-tracking": {
+      "orig_head": 18446623346735780864,
+      "timestamp": 7322460997041,
+      "skb": 18446623349161350912
+    }
+  }
+  ```
+  
+  **Fields:**
+  - `orig_head`: Original buffer head pointer (part of tracking ID)
+  - `timestamp`: First-seen timestamp (part of tracking ID)
+  - `skb`: Current sk_buff address (distinguishes clones)
+  
+  **Tracking ID:** `(timestamp << 64) | orig_head`
+</Accordion>
+
+<Accordion title="skb - SKB Metadata">
+  Socket buffer metadata including checksum, length, and GSO information.
+  
+  ```json
+  {
+    "skb": {
+      "meta": {
+        "len": 84,
+        "data_len": 0,
+        "hash": 0,
+        "ip_summed": 1,
+        "csum": 0,
+        "csum_level": 0,
+        "priority": 0
+      },
+      "data_ref": {
+        "nohdr": false,
+        "cloned": false,
+        "fclone": 0,
+        "users": 1,
+        "dataref": 1
+      }
+    }
+  }
+  ```
+</Accordion>
+
+<Accordion title="packet - Raw Packet Data">
+  Contains the actual packet bytes (base64-encoded) and length information.
+  
+  ```json
+  {
+    "packet": {
+      "len": 98,
+      "capture_len": 98,
+      "data": "AAECAwQFBgcICQoLDA0ODxAREhM..."
+    }
+  }
+  ```
+  
+  **Fields:**
+  - `len`: Original packet length
+  - `capture_len`: Captured length (may be truncated)
+  - `data`: Base64-encoded raw packet bytes
+</Accordion>
+
+<Accordion title="ct - Connection Tracking">
+  Netfilter connection tracking information.
+  
+  ```json
+  {
+    "ct": {
+      "state": "new",
+      "ct_status": 392,
+      "zone_id": 0,
+      "zone_dir": "default",
+      "orig": {
+        "ip": {
+          "src": "10.0.42.5",
+          "dst": "1.1.1.1",
+          "version": "v4"
+        },
+        "proto": {
+          "icmp": {
+            "type": 8,
+            "code": 0,
+            "id": 1
+          }
+        }
+      },
+      "reply": {
+        "ip": {
+          "src": "1.1.1.1",
+          "dst": "10.0.42.5",
+          "version": "v4"
+        },
+        "proto": {
+          "icmp": {
+            "type": 0,
+            "code": 0,
+            "id": 1
+          }
+        }
+      }
+    }
+  }
+  ```
+  
+  **States:** `established`, `related`, `new`, `reply`, `related_reply`, `untracked`
+</Accordion>
+
+<Accordion title="nft - Netfilter (nftables)">
+  Nftables rule verdict information.
+  
+  ```json
+  {
+    "nft": {
+      "table": "filter",
+      "chain": "input",
+      "verdict": "accept",
+      "rule_handle": 42
+    }
+  }
+  ```
+</Accordion>
+
+<Accordion title="ovs - Open vSwitch">
+  OVS datapath and flow information.
+  
+  ```json
+  {
+    "ovs": {
+      "datapath": "ovs-system",
+      "action": "output:1"
+    }
+  }
+  ```
+</Accordion>
+
+<Accordion title="dev - Network Device">
+  Network interface information.
+  
+  ```json
+  {
+    "dev": {
+      "ifindex": 3,
+      "name": "eth0"
+    }
+  }
+  ```
+</Accordion>
+
+<Accordion title="netns - Network Namespace">
+  Network namespace identification.
+  
+  ```json
+  {
+    "netns": {
+      "netns": 4026531840
+    }
+  }
+  ```
+</Accordion>
+
+<Accordion title="skb_drop - Drop Reason">
+  Packet drop reason when available.
+  
+  ```json
+  {
+    "skb_drop": {
+      "drop_reason": "NO_SOCKET"
+    }
+  }
+  ```
+</Accordion>
+
+<Accordion title="startup - Collection Metadata">
+  First event in file with collection information.
+  
+  ```json
+  {
+    "startup": {
+      "retis_version": "1.0.0",
+      "cmdline": "retis collect -p kfree_skb_reason",
+      "clock_monotonic_offset": {
+        "sec": 1234567890,
+        "nsec": 123456789
+      },
+      "machine": {
+        "kernel_release": "6.0.8-300.fc37.x86_64",
+        "kernel_version": "#1 SMP PREEMPT_DYNAMIC",
+        "hardware_name": "QEMU Standard PC"
+      }
+    }
+  }
+  ```
+</Accordion>
+
+## Complete Event Example
+
+Here's a complete event showing multiple sections:
+
+```json
+{
+  "common": {
+    "timestamp": 8974965787422,
+    "smp_id": 5,
+    "task": {
+      "pid": 100854,
+      "tgid": 100854,
+      "comm": "ping"
+    }
+  },
+  "kernel": {
+    "symbol": "net_dev_start_xmit",
+    "probe_type": "raw_tracepoint"
+  },
+  "skb-tracking": {
+    "orig_head": 18446623346735780864,
+    "timestamp": 8974965787422,
+    "skb": 18446623349161350912
+  },
+  "dev": {
+    "ifindex": 3,
+    "name": "eth0"
+  },
+  "packet": {
+    "len": 98,
+    "capture_len": 98,
+    "data": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8..."
+  },
+  "ct": {
+    "state": "new",
+    "ct_status": 392,
+    "zone_id": 0,
+    "zone_dir": "default",
+    "orig": {
+      "ip": {
+        "src": "10.0.42.5",
+        "dst": "1.1.1.1",
+        "version": "v4"
+      },
+      "proto": {
+        "icmp": {
+          "type": 8,
+          "code": 0,
+          "id": 1
+        }
+      }
+    },
+    "reply": {
+      "ip": {
+        "src": "1.1.1.1",
+        "dst": "10.0.42.5",
+        "version": "v4"
+      },
+      "proto": {
+        "icmp": {
+          "type": 0,
+          "code": 0,
+          "id": 1
+        }
+      }
+    }
+  }
+}
+```
+
+## Generating the JSON Schema
+
+Retis can generate a complete JSON Schema for event validation and tooling:
+
+```bash
+retis schema -o events-schema.json
+```
+
+The schema follows [JSON Schema 2020-12](https://json-schema.org/draft/2020-12) and includes:
+
+- Complete type definitions for all sections
+- Field descriptions and constraints
+- Enum values for state fields
+- Required vs. optional field markers
+
+### Using the Schema
+
+<CodeGroup>
+```bash Wireshark/tshark Filters
+# Enable Retis protocol dissection
+tshark -r capture.pcapng \
+  -o "retis.schema:events-schema.json" \
+  -Y 'retis.ct.state=="new"'
+```
+
+```python Python Validation
+import json
+import jsonschema
+
+with open('events-schema.json') as f:
+    schema = json.load(f)
+
+with open('events.json') as f:
+    events = json.load(f)
+
+for event in events['events']:
+    jsonschema.validate(event, schema)
+```
+
+```javascript TypeScript Types
+// Generate TypeScript types from schema
+npx json-schema-to-typescript events-schema.json > events.d.ts
+```
+</CodeGroup>
+
+## Event Series
+
+When events are sorted with `retis sort`, they're grouped into series by tracking ID:
+
+```json
+{
+  "series": [
+    {
+      "events": [
+        { /* event at probe 1 */ },
+        { /* same packet at probe 2 */ },
+        { /* same packet at probe 3 */ }
+      ]
+    },
+    {
+      "events": [
+        { /* different packet */ }
+      ]
+    }
+  ]
+}
+```
+
+Each series contains events with the same `skb-tracking` ID, ordered by timestamp.
+
+## Working with Events
+
+<CodeGroup>
+```bash View Pretty-Printed Events
+retis collect -c ping -c 1 1.1.1.1
+retis print
+```
+
+```bash Extract Specific Fields
+retis collect -c ping -c 1 1.1.1.1
+jq '.events[] | {time: .common.timestamp, probe: .kernel.symbol}' retis.data
+```
+
+```python Python Access
+from retis import EventReader
+
+for event in EventReader("retis.data"):
+    print(f"{event.common.timestamp}: {event.kernel.symbol}")
+    if event.ct:
+        print(f"  CT state: {event.ct.state}")
+```
+</CodeGroup>
+
+## See Also
+
+- [Python Bindings](/advanced/python-bindings) - Programmatic event access
+- [PCAP Export](/advanced/pcap-export) - Schema usage in Wireshark
+- [Event Sections Reference](/api/events/overview) - Detailed field documentation

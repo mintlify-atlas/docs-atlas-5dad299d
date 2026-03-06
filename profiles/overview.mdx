@@ -1,0 +1,55 @@
+---
+title: Profiles Overview
+description: Pre-configured sets of probes and collectors for common use cases
+---
+
+Profiles are configuration files containing pre-defined sets of command line arguments. They are meant to define reusable set of arguments to ease working with common cases.
+
+## Using profiles
+
+Profiles can be used with the `-p` flag followed by the profile name:
+
+```bash
+retis -p <profile-name> collect
+```
+
+For example, to use the generic profile:
+
+```bash
+retis -p generic collect
+```
+
+## Available profiles
+
+Retis comes with several built-in profiles for common networking scenarios:
+
+<CardGroup cols={2}>
+  <Card title="Generic" icon="radar" href="/profiles/generic">
+    Wide set of probes across the networking stack with automatic collectors
+  </Card>
+  
+  <Card title="Ifdump" icon="network-wired" href="/profiles/ifdump">
+    Capture packets at device driver level, similar to AF_PACKET utilities
+  </Card>
+  
+  <Card title="Dropmon" icon="circle-xmark" href="/profiles/dropmon">
+    Monitor packet drops with stack traces
+  </Card>
+  
+  <Card title="Nft-dropmon" icon="firewall" href="/profiles/nft-dropmon">
+    Monitor netfilter drops with verdict information
+  </Card>
+</CardGroup>
+
+## When to use profiles
+
+Profiles are ideal when:
+
+- You're starting a new investigation and need a good baseline configuration
+- You want to quickly capture packets at specific points in the network stack
+- You need to monitor packet drops across the system
+- You want consistent, reproducible tracing configurations
+
+<Note>
+Profiles can be combined with additional command-line arguments to customize behavior further.
+</Note>

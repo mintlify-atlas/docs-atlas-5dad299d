@@ -1,80 +1,232 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start
+description: Get started with Retis and trace your first packets in minutes
 ---
 
-## Get started in three steps
+This guide will help you get started with Retis and trace your first packets in the Linux networking stack.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Before you begin, make sure you have:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+- Retis installed (see [Installation](/installation))
+- Root access or appropriate capabilities (CAP_SYS_ADMIN, CAP_BPF, CAP_SYSLOG)
+- A kernel that meets the [requirements](/requirements)
+
+## Your First Trace
+
+The entry point for most use cases is the `collect` command, which installs probes and gathers events for instant reporting or later processing.
+
+<Steps>
+  <Step title="Run a basic collection">
+    Start collecting network events with default settings. If no collector is explicitly enabled, Retis will try to load all collectors that meet their requirements.
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+    ```bash
+    retis collect
+    ```
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
+    You'll see output similar to:
     
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```
+    Collector(s) started: skb-tracking, skb, skb-drop, ovs, nft, ct
+    No probe(s) given: using tp:net:netif_receive_skb, tp:net:net_dev_start_xmit
+    7 probe(s) loaded
+    ```
+  </Step>
+  
+  <Step title="Generate some network traffic">
+    Open another terminal and generate network traffic to see events:
+    
+    ```bash
+    ping -c 3 8.8.8.8
+    # or
+    curl https://example.com
+    ```
+  </Step>
+  
+  <Step title="View the events">
+    Retis will display events in real-time. Press `Ctrl+C` to stop collection.
+  </Step>
+</Steps>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+## Filtering Packets
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+Tracing all packets can generate a lot of events. Use filters to focus on specific traffic.
 
-### Step 3: Go live
+<CodeGroup>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+```bash Filter by Port
+retis collect -f 'tcp port 443'
+```
 
-## Next steps
+```bash Filter by Protocol
+retis collect -f 'arp or tcp port 443'
+```
 
-Now that you have your docs running, explore these key features:
+```bash Filter by IP Address
+retis collect -f 'host 8.8.8.8'
+```
 
-<CardGroup cols={2}>
+```bash UDP Traffic
+retis collect -f 'udp port 8080'
+```
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+</CodeGroup>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+### Metadata Filtering
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+You can also filter based on metadata like network namespace:
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+```bash
+retis collect -m 'sk_buff.dev.nd_net.net.ns.inum == 4026531840'
+```
 
-</CardGroup>
+## Saving Events for Later
+
+To save events to a file for post-processing:
+
+<Steps>
+  <Step title="Collect and save events">
+    Use the `-o` flag to save events to a file (defaults to `retis.data`):
+    
+    ```bash
+    retis collect -f 'tcp port 443' -o
+    ```
+    
+    To also see events in real-time while saving, add `--print`:
+    
+    ```bash
+    retis collect -f 'tcp port 443' -o --print
+    ```
+  </Step>
+  
+  <Step title="Review saved events">
+    Use the `print` command to display saved events:
+    
+    ```bash
+    retis print
+    ```
+  </Step>
+</Steps>
+
+## Using Specific Collectors
+
+Collectors target specific areas of the networking stack. Enable specific collectors for focused tracing:
+
+<CodeGroup>
+
+```bash Basic SKB Collectors
+retis collect -c skb,skb-drop
+```
+
+```bash With Tracking
+retis collect -c skb,skb-drop,skb-tracking
+```
+
+```bash OpenVSwitch
+retis collect -c ovs
+```
+
+```bash Nftables and Conntrack
+retis collect -c nft,ct
+```
+
+</CodeGroup>
+
+### Available Collectors
+
+| Collector    | Data Collected      | Use Case |
+| ------------ | ------------------- | -------- |
+| skb          | Packet information  | Basic packet data |
+| skb-drop     | Drop reason         | Identify why packets are dropped |
+| skb-tracking | Packet tracking ID  | Follow packets through the stack |
+| ovs          | OpenVSwitch data    | OVS bridge and flow information |
+| nft          | Nftables context    | Firewall rule matches |
+| ct           | Conntrack info      | Connection tracking state |
+| dev          | Net device          | Network device details |
+| ns           | Namespace           | Network namespace info |
+
+## Tracking Packets Through the Stack
+
+Use the `sort` command to group and reorder events by packet, making it easy to follow a packet through different subsystems:
+
+<Steps>
+  <Step title="Collect with tracking enabled">
+    ```bash
+    retis collect --allow-system-changes -p ip_local_deliver \
+        --nft-verdicts drop -f 'udp port 8080' -o --print
+    ```
+  </Step>
+  
+  <Step title="Sort events by packet">
+    ```bash
+    retis sort
+    ```
+    
+    Output shows packets grouped with indented child events:
+    
+    ```
+    136852156905 (3) [swapper/3] 0 [k] ip_local_deliver #1fdd03636dffff889641716940
+      172.16.42.1.39677 > 172.16.42.2.8080 tos 0x0 ttl 64 id 17803
+      ns 0x1/4026531833 if 2 (eth0) rxif 2
+      ct_state NEW status 0x100 udp orig [172.16.42.1.39677 > 172.16.42.2.8080]
+      ↳ 136852318052 (3) [swapper/3] 0 [k] __nft_trace_packet
+          table firewalld (4) chain filter_INPUT_POLICIES (124) handle 284 drop
+      ↳ 136852333279 (3) [swapper/3] 0 [tp] skb:kfree_skb drop (reason NETFILTER_DROP)
+    ```
+  </Step>
+</Steps>
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  The `sort` command uses information from the `skb-tracking` and `ovs` collectors to identify and group events for the same packet.
 </Note>
+
+## Exporting to Pcap
+
+Convert Retis events to pcap format for analysis with tools like Wireshark:
+
+<CodeGroup>
+
+```bash Direct to tcpdump
+retis -p generic collect -o
+retis pcap --probe net:netif_receive_skb | tcpdump -nnr -
+```
+
+```bash Save to file
+retis pcap -o retis.pcap
+wireshark retis.pcap
+```
+
+</CodeGroup>
+
+## Using Profiles
+
+Profiles provide predefined sets of CLI arguments for common use cases:
+
+```bash
+# List available profiles
+retis profile list
+
+# Use a profile
+retis -p generic collect
+
+# Extend a profile with additional options
+retis -p dropmon collect -p skb:consume_skb
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Learn About Filtering" icon="filter" href="/concepts/filtering">
+    Master packet and metadata filtering for precise tracing
+  </Card>
+  <Card title="Explore Collectors" icon="layer-group" href="/collectors/overview">
+    Deep dive into each collector's capabilities
+  </Card>
+  <Card title="Use Profiles" icon="file-alt" href="/profiles/overview">
+    Create custom profiles for your use cases
+  </Card>
+  <Card title="Post-Processing" icon="code" href="/commands/python">
+    Use Python bindings for custom analysis
+  </Card>
+</CardGroup>

@@ -1,0 +1,238 @@
+---
+title: Core Event Sections
+description: Common, kernel, and userspace event sections present in all Retis events
+---
+
+Core event sections are generated directly by Retis and cannot be disabled. They provide fundamental information about when, where, and in what context an event occurred.
+
+## Common Section
+
+The common section is **always present** in every event. It contains temporal and execution context information.
+
+<ResponseField name="timestamp" type="u64" required>
+  Event timestamp in nanoseconds. The clock source and format depend on configuration.
+</ResponseField>
+
+<ResponseField name="smp_id" type="u32">
+  SMP processor ID where the event was captured.
+</ResponseField>
+
+<ResponseField name="task" type="TaskEvent">
+  Information about the Linux task that triggered the event.
+</ResponseField>
+
+### TaskEvent Fields
+
+<Expandable title="TaskEvent">
+  <ResponseField name="pid" type="i32">
+    Process ID of the task.
+  </ResponseField>
+
+  <ResponseField name="tgid" type="i32">
+    Thread group ID of the task.
+  </ResponseField>
+
+  <ResponseField name="comm" type="string">
+    Command name of the task (up to 16 characters).
+  </ResponseField>
+</Expandable>
+
+### Display Format
+
+```
+{timestamp} ({smp_id}) [{comm}] {pid}/{tgid}
+```
+
+If `pid` equals `tgid`, only `tgid` is shown.
+
+### Example JSON
+
+```json
+{
+  "common": {
+    "timestamp": 7322460997041,
+    "smp_id": 2,
+    "task": {
+      "pid": 1234,
+      "tgid": 1234,
+      "comm": "curl"
+    }
+  }
+}
+```
+
+---
+
+## Kernel Section
+
+The kernel section appears when an event is generated from a kernel probe (kprobe, kretprobe, or raw tracepoint).
+
+<ResponseField name="symbol" type="string" required>
+  Name of the kernel function or tracepoint where the event was captured.
+</ResponseField>
+
+<ResponseField name="probe_type" type="string" required>
+  Type of probe. One of:
+  - `"kprobe"` - Kernel probe
+  - `"kretprobe"` - Kernel return probe  
+  - `"raw_tracepoint"` - Raw tracepoint
+</ResponseField>
+
+<ResponseField name="stack_trace" type="StackTrace">
+  Kernel stack trace at the probe location (when enabled).
+</ResponseField>
+
+### StackTrace
+
+<Expandable title="StackTrace">
+  Array of strings representing kernel function names in the call stack, from innermost to outermost frame.
+
+  ```json
+  ["kfree_skb_reason", "tcp_v4_rcv", "ip_local_deliver", "__netif_receive_skb_core"]
+  ```
+</Expandable>
+
+### Display Format
+
+```
+[{probe_abbr}] {symbol}
+```
+
+Probe abbreviations:
+- `[k]` for kprobe
+- `[kr]` for kretprobe
+- `[tp]` for raw_tracepoint
+
+### Example JSON
+
+```json
+{
+  "kernel": {
+    "symbol": "kfree_skb_reason",
+    "probe_type": "kprobe",
+    "stack_trace": [
+      "kfree_skb_reason",
+      "tcp_v4_rcv",
+      "ip_local_deliver_finish",
+      "ip_local_deliver"
+    ]
+  }
+}
+```
+
+---
+
+## Userspace Section
+
+The userspace section appears when an event is generated from a userspace probe (currently only USDT).
+
+<ResponseField name="probe_type" type="string" required>
+  Type of userspace probe. Currently only `"usdt"` is supported.
+</ResponseField>
+
+<ResponseField name="symbol" type="string" required>
+  Symbol name of the probe that generated the event.
+</ResponseField>
+
+<ResponseField name="ip" type="u64" required>
+  Instruction pointer - address of the symbol associated with the event.
+</ResponseField>
+
+<ResponseField name="path" type="string" required>
+  Full path to the binary containing the probe.
+</ResponseField>
+
+<ResponseField name="pid" type="i32" required>
+  Process ID where the probe fired.
+</ResponseField>
+
+<ResponseField name="tid" type="i32" required>
+  Thread ID where the probe fired.
+</ResponseField>
+
+### Display Format
+
+```
+[u] {symbol} ({binary_name})
+```
+
+### Example JSON
+
+```json
+{
+  "userspace": {
+    "probe_type": "usdt",
+    "symbol": "http__server__request",
+    "ip": 140737353940123,
+    "path": "/usr/bin/node",
+    "pid": 5678,
+    "tid": 5680
+  }
+}
+```
+
+---
+
+## Startup Section
+
+The startup section is emitted once when a collection starts. It contains metadata about the collection environment.
+
+<ResponseField name="retis_version" type="string" required>
+  Version of Retis used to collect the events.
+</ResponseField>
+
+<ResponseField name="cmdline" type="string" required>
+  Full command line used to invoke Retis.
+</ResponseField>
+
+<ResponseField name="clock_monotonic_offset" type="TimeSpec" required>
+  CLOCK_MONOTONIC offset relative to local machine time, used for UTC conversion during post-processing.
+</ResponseField>
+
+<ResponseField name="machine" type="MachineInfo" required>
+  Information about the machine where events were collected.
+</ResponseField>
+
+<ResponseField name="split_file" type="SplitFile">
+  Information about file splitting if rotation is enabled.
+</ResponseField>
+
+### MachineInfo Fields
+
+<Expandable title="MachineInfo">
+  <ResponseField name="kernel_release" type="string">
+    Kernel release string (e.g., `"6.0.8-300.fc37.x86_64"`).
+  </ResponseField>
+
+  <ResponseField name="kernel_version" type="string">
+    Kernel version string.
+  </ResponseField>
+
+  <ResponseField name="hardware_name" type="string">
+    Hardware architecture (e.g., `"x86_64"`).
+  </ResponseField>
+</Expandable>
+
+### Example JSON
+
+```json
+{
+  "startup": {
+    "retis_version": "1.0.0",
+    "cmdline": "retis collect -c skb,skb-tracking",
+    "clock_monotonic_offset": {
+      "tv_sec": 1678901234,
+      "tv_nsec": 567890123
+    },
+    "machine": {
+      "kernel_release": "6.0.8-300.fc37.x86_64",
+      "kernel_version": "#1 SMP PREEMPT_DYNAMIC",
+      "hardware_name": "x86_64"
+    }
+  }
+}
+```
+
+<Note>
+The startup section appears only once per collection, not in every event. It provides global context for interpreting all subsequent events.
+</Note>

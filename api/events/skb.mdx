@@ -1,0 +1,273 @@
+---
+title: SKB Event Section
+description: Socket buffer metadata, checksums, GSO, and reference counts
+---
+
+The skb (socket buffer) section contains metadata about the Linux kernel `struct sk_buff` data structure, including checksums, GSO information, and reference counts.
+
+## Fields
+
+<ResponseField name="vlan_accel" type="SkbVlanAccelEvent">
+  VLAN hardware acceleration information when VLAN data is in metadata rather than the packet.
+</ResponseField>
+
+<ResponseField name="meta" type="SkbMetaEvent">
+  Socket buffer metadata including lengths, checksums, hash, and priority.
+</ResponseField>
+
+<ResponseField name="data_ref" type="SkbDataRefEvent">
+  Data and reference count information for the skb.
+</ResponseField>
+
+<ResponseField name="gso" type="SkbGsoEvent">
+  Generic Segmentation Offload (GSO) information.
+</ResponseField>
+
+## SkbVlanAccelEvent
+
+<Expandable title="VLAN Acceleration Fields">
+  <ResponseField name="proto" type="u16">
+    Tag protocol identifier (TPID). Common values: `0x8100` (802.1Q), `0x88a8` (802.1ad).
+  </ResponseField>
+
+  <ResponseField name="pcp" type="u8">
+    Priority Code Point (0-7). Also called Class of Service (CoS).
+  </ResponseField>
+
+  <ResponseField name="dei" type="bool">
+    Drop Eligible Indicator - whether frame can be dropped under congestion.
+  </ResponseField>
+
+  <ResponseField name="vid" type="u16">
+    VLAN ID (0-4095).
+  </ResponseField>
+</Expandable>
+
+### Display Format
+
+```
+vlan_accel (ethertype IPv4 (0x0800) vlan 100 p 5 DEI)
+```
+
+## SkbMetaEvent
+
+<Expandable title="Metadata Fields">
+  <ResponseField name="len" type="u32">
+    Total packet length in bytes.
+  </ResponseField>
+
+  <ResponseField name="data_len" type="u32">
+    Length of data in paged buffer area (non-linear data).
+  </ResponseField>
+
+  <ResponseField name="hash" type="u32">
+    Packet hash value used for flow distribution.
+  </ResponseField>
+
+  <ResponseField name="ip_summed" type="u8">
+    Checksum status:
+    - `0` = None
+    - `1` = Unnecessary (validated by hardware)
+    - `2` = Complete (full checksum in `csum`)
+    - `3` = Partial (checksum offload parameters)
+  </ResponseField>
+
+  <ResponseField name="csum" type="u32">
+    Checksum value (when `ip_summed` is `2`) or checksum parameters:
+    - `(start << 16) | offset` when `ip_summed` is `3`
+  </ResponseField>
+
+  <ResponseField name="csum_level" type="u8">
+    Checksum level for encapsulated packets (when `ip_summed` is `1`).
+  </ResponseField>
+
+  <ResponseField name="priority" type="u32">
+    QoS priority value.
+  </ResponseField>
+</Expandable>
+
+### Display Format
+
+```
+skb [csum none hash 0x1234 len 98 priority 0]
+skb [csum unnecessary (level 0) len 1500 data_len 1460 priority 0]
+skb [csum partial (start 14 off 16) hash 0xabcd len 1500 priority 0]
+```
+
+## SkbDataRefEvent
+
+<Expandable title="Data Reference Fields">
+  <ResponseField name="nohdr" type="bool">
+    Payload reference only - no header data.
+  </ResponseField>
+
+  <ResponseField name="cloned" type="bool">
+    Whether this skb is a clone of another skb.
+  </ResponseField>
+
+  <ResponseField name="fclone" type="u8">
+    Fast clone state:
+    - `0` = Not a fast clone
+    - `1` = Unavailable for fast cloning
+    - `2` = Fast clone
+  </ResponseField>
+
+  <ResponseField name="users" type="u8">
+    Number of users referencing this skb.
+  </ResponseField>
+
+  <ResponseField name="dataref" type="u8">
+    Data reference count.
+  </ResponseField>
+</Expandable>
+
+### Display Format
+
+```
+skb [users 1 dataref 1]
+skb [cloned fclone 2 users 2 dataref 1]
+skb [nohdr users 1 dataref 2]
+```
+
+## SkbGsoEvent
+
+<Expandable title="GSO Fields">
+  <ResponseField name="type" type="u32">
+    GSO type flags. See `SKB_GSO_*` in kernel's `include/linux/skbuff.h`:
+    - `0x1` = TCPV4
+    - `0x2` = UDP
+    - `0x4` = DODGY
+    - `0x8` = TCP_ECN
+    - And more...
+  </ResponseField>
+
+  <ResponseField name="flags" type="u8">
+    GSO flags. See `SKBFL_*` in kernel's `include/linux/skbuff.h`.
+  </ResponseField>
+
+  <ResponseField name="size" type="u32">
+    GSO segment size in bytes (MSS).
+  </ResponseField>
+
+  <ResponseField name="segs" type="u32">
+    Number of segments this packet will be split into.
+  </ResponseField>
+
+  <ResponseField name="frags" type="u8">
+    Number of fragments in `skb_shared_info->frags`.
+  </ResponseField>
+</Expandable>
+
+### Display Format
+
+```
+gso [type 0x1 size 1448]
+gso [type 0x1 flags 0x2 frags 3 segs 10 size 1448]
+```
+
+## Example JSON
+
+### Complete SKB with All Fields
+
+```json
+{
+  "skb": {
+    "vlan_accel": {
+      "proto": 33024,
+      "pcp": 5,
+      "dei": true,
+      "vid": 100
+    },
+    "meta": {
+      "len": 1500,
+      "data_len": 0,
+      "hash": 305419896,
+      "ip_summed": 1,
+      "csum": 0,
+      "csum_level": 0,
+      "priority": 0
+    },
+    "data_ref": {
+      "nohdr": false,
+      "cloned": false,
+      "fclone": 0,
+      "users": 1,
+      "dataref": 1
+    },
+    "gso": {
+      "type": 1,
+      "flags": 0,
+      "size": 1448,
+      "segs": 0,
+      "frags": 0
+    }
+  }
+}
+```
+
+### Minimal SKB (Metadata Only)
+
+```json
+{
+  "skb": {
+    "meta": {
+      "len": 98,
+      "data_len": 0,
+      "hash": 0,
+      "ip_summed": 0,
+      "csum": 0,
+      "csum_level": 0,
+      "priority": 0
+    },
+    "data_ref": {
+      "nohdr": false,
+      "cloned": false,
+      "fclone": 0,
+      "users": 1,
+      "dataref": 1
+    }
+  }
+}
+```
+
+### Cloned SKB
+
+```json
+{
+  "skb": {
+    "meta": {
+      "len": 1500,
+      "data_len": 0,
+      "hash": 2863311530,
+      "ip_summed": 1,
+      "csum": 0,
+      "csum_level": 0,
+      "priority": 0
+    },
+    "data_ref": {
+      "nohdr": false,
+      "cloned": true,
+      "fclone": 2,
+      "users": 2,
+      "dataref": 1
+    }
+  }
+}
+```
+
+## When This Section Appears
+
+The skb section is populated when:
+- The `skb` collector is enabled (`-c skb`)
+- The probe has access to an `struct sk_buff *` parameter
+- The skb is valid and readable
+
+<Note>
+Not all fields appear in every event. Fields with default or invalid values are automatically hidden from the output.
+</Note>
+
+## VLAN Hardware Acceleration
+
+When VLAN tags are handled by hardware ("VLAN acceleration"), the VLAN information is stored in skb metadata instead of being part of the packet data. The `vlan_accel` field captures this metadata.
+
+When VLAN acceleration is **not** used, VLAN information appears in the packet section instead.

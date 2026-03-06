@@ -1,122 +1,128 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Retis",
+  "theme": "aspen",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#5d6c75",
+    "light": "#b5bec1",
+    "dark": "#040404"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/0446a934-fdbe-4de1-bb8d-858b3d226f88.png",
+  "logo": {
+    "light": "https://media.brand.dev/8e721d8e-6a57-4a2c-98f3-16c6c294ad7f.png",
+    "dark": "https://media.brand.dev/8e721d8e-6a57-4a2c-98f3-16c6c294ad7f.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/retis-org/retis"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/retis-org/retis"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
+              "installation",
               "quickstart",
-              "development"
+              "requirements",
+              "compatibility"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/collectors",
+              "concepts/filtering",
+              "concepts/tracking",
+              "concepts/profiles"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Commands",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "commands/collect",
+              "commands/print",
+              "commands/sort",
+              "commands/pcap",
+              "commands/python",
+              "commands/schema"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Collectors",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "collectors/overview",
+              "collectors/skb",
+              "collectors/skb-tracking",
+              "collectors/skb-drop",
+              "collectors/ct",
+              "collectors/nft",
+              "collectors/ovs",
+              "collectors/dev",
+              "collectors/ns"
+            ]
+          },
+          {
+            "group": "Profiles",
+            "pages": [
+              "profiles/overview",
+              "profiles/generic",
+              "profiles/ifdump",
+              "profiles/dropmon",
+              "profiles/nft-dropmon"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/python-bindings",
+              "advanced/pcap-export",
+              "advanced/event-structure",
+              "advanced/limitations"
+            ]
+          },
+          {
+            "group": "Resources",
+            "pages": [
+              "resources",
+              "contributing"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Event Sections",
             "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/events/overview",
+              "api/events/core",
+              "api/events/kernel",
+              "api/events/user",
+              "api/events/skb",
+              "api/events/packet",
+              "api/events/skb-tracking",
+              "api/events/skb-drop",
+              "api/events/ct",
+              "api/events/nft",
+              "api/events/ovs",
+              "api/events/dev",
+              "api/events/ns"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }
